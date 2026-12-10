@@ -1,0 +1,51 @@
+services:
+  database:
+    image: postgres:18.1-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-finwise}
+      POSTGRES_USER: ${POSTGRES_USER:-finwise}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-finwise_local_password}
+    volumes:
+      - finwise_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-finwise} -d ${POSTGRES_DB:-finwise}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    ports:
+      - "5433:5432"
+
+  api:
+    build:
+      context: ./backend
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://database:5432/${POSTGRES_DB:-finwise}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-finwise}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-finwise_local_password}
+      APP_JWT_SECRET: ${JWT_SECRET:-ZmluYW5jZS1mbG93LWludGVsbGlnZW5jZS1zZWNyZXQtMjAyNg==}
+      APP_CORS_ORIGINS: ${APP_CORS_ORIGINS:-http://localhost:5173,http://localhost:4173}
+    depends_on:
+      database:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8080/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+    ports:
+      - "8080:8080"
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: http://localhost:8080/api
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "4173:80"
+
+volumes:
+  finwise_postgres_data:
+

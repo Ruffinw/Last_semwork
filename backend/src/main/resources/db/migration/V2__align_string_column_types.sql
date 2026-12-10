@@ -1,0 +1,6 @@
+ALTER TABLE finance_spaces ALTER COLUMN currency TYPE VARCHAR(3);
+ALTER TABLE accounts ALTER COLUMN currency TYPE VARCHAR(3);
+ALTER TABLE categories ALTER COLUMN color TYPE VARCHAR(7);
+ALTER TABLE exchange_rates ALTER COLUMN base_currency TYPE VARCHAR(3);
+ALTER TABLE exchange_rates ALTER COLUMN quote_currency TYPE VARCHAR(3);
+
