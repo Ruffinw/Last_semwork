@@ -28,8 +28,8 @@ public class User {
     @Column(name = "display_name", nullable = false, length = 120)
     private String displayName;
 
-    @Column(name = "avatar_data", columnDefinition = "TEXT")
-    private String avatarData;
+    @Column(name = "token_version", nullable = false)
+    private long tokenVersion = 0;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)

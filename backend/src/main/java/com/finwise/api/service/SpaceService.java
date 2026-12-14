@@ -48,7 +48,9 @@ public class SpaceService {
     @Transactional
     public SpaceView create(SpaceCreateRequest request) {
         User user = currentUserService.current();
-        user.getRoles().add(roleRepository.findByCode("ROLE_OWNER").orElseThrow());
+        user.getRoles().add(roleRepository.findByCode("ROLE_OWNER")
+                .orElseThrow(() -> new ApiException(HttpStatus.INTERNAL_SERVER_ERROR,
+                        "Не настроена роль владельца финансового пространства")));
         userRepository.save(user);
         FinanceSpace space = createOwned(user, request.name(), request.currency());
         return toView(memberRepository.findBySpaceIdAndUserEmailIgnoreCase(space.getId(), user.getEmail()).orElseThrow());

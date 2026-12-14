@@ -7,6 +7,8 @@ import com.finwise.api.repository.SpaceMemberRepository;
 import com.finwise.api.repository.UserRepository;
 import com.finwise.api.service.AuthService;
 import com.finwise.api.service.PlanningService;
+import com.finwise.api.security.JwtService;
+import com.finwise.api.repository.UserAvatarRepository;
 import com.finwise.api.domain.DomainEnums.TransactionType;
 import com.finwise.api.web.ApiDtos.RegisterRequest;
 import com.finwise.api.web.ApiDtos.LoginRequest;
@@ -36,6 +38,8 @@ class AuthIntegrationTest {
     @Autowired SpaceMemberRepository memberRepository;
     @Autowired CategoryRepository categoryRepository;
     @Autowired PlanningService planningService;
+    @Autowired JwtService jwtService;
+    @Autowired UserAvatarRepository avatarRepository;
 
     @BeforeEach
     void setUpRoles() {
@@ -64,7 +68,7 @@ class AuthIntegrationTest {
 
     @Test
     void userCanUpdateNamePasswordAndAvatar() {
-        authService.register(new RegisterRequest("Новый пользователь", "profile@example.com", "StrongPass1!"));
+        var registration = authService.register(new RegisterRequest("Новый пользователь", "profile@example.com", "StrongPass1!"));
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken("profile@example.com", "", java.util.List.of()));
 
@@ -74,7 +78,13 @@ class AuthIntegrationTest {
 
         assertThat(profile.displayName()).isEqualTo("Обновлённое имя");
         assertThat(withAvatar.avatarData()).startsWith("data:image/png;base64,");
-        assertThat(authService.login(new LoginRequest("profile@example.com", "NewStrongPass2!")).accessToken()).isNotBlank();
+        var user = userRepository.findByEmailIgnoreCase("profile@example.com").orElseThrow();
+        assertThat(avatarRepository.findById(user.getId())).isPresent();
+        assertThat(jwtService.matchesUser(registration.accessToken(), user)).isFalse();
+        var newToken = authService.login(new LoginRequest("profile@example.com", "NewStrongPass2!")).accessToken();
+        assertThat(jwtService.matchesUser(newToken, user)).isTrue();
+        authService.updateAvatar(new AvatarUpdateRequest(null));
+        assertThat(avatarRepository.findById(user.getId())).isEmpty();
     }
 
     @Test

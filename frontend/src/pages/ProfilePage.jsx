@@ -70,12 +70,12 @@ export function ProfilePage() {
     }
     setSaving(true)
     try {
-      const updated = await api('/auth/password', {
+      await api('/auth/password', {
         method: 'PATCH',
         body: { currentPassword: passwords.currentPassword, newPassword: passwords.newPassword },
       })
-      updateUser(updated); setPasswords({ currentPassword: '', newPassword: '', confirmation: '' })
-      showSuccess('Пароль изменён')
+      logout()
+      navigate('/login', { replace: true, state: { message: 'Пароль изменён. Войдите с новым паролем.' } })
     } catch (requestError) { setError(requestError.message) } finally { setSaving(false) }
   }
 

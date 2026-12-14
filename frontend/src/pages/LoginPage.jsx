@@ -1,6 +1,6 @@
 import { ArrowRight, CircleDollarSign, Eye, EyeOff, Sparkles } from 'lucide-react'
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { ErrorNotice, Segmented } from '../components/UI'
 import { useAuth } from '../context/AuthContext'
 
@@ -12,6 +12,7 @@ export function LoginPage() {
   const [form, setForm] = useState({ displayName: '', email: '', password: '' })
   const { login, register } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
 
   const update = (key) => (event) => setForm((current) => ({ ...current, [key]: event.target.value }))
 
@@ -50,6 +51,7 @@ export function LoginPage() {
             <p>{mode === 'login' ? 'Введите данные учётной записи.' : 'Сразу после регистрации будут созданы категории и личное пространство.'}</p>
           </header>
 
+          {location.state?.message && <div className="notice notice-success">{location.state.message}</div>}
           <ErrorNotice message={error} />
           <form onSubmit={submit} className="stack-form">
             {mode === 'register' && (

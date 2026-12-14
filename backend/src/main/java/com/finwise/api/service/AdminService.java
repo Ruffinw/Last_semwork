@@ -7,6 +7,7 @@ import com.finwise.api.repository.*;
 import com.finwise.api.web.ApiDtos.*;
 import com.finwise.api.web.ApiException;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -20,8 +21,10 @@ import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class AdminService {
     private final UserRepository userRepository;
+    private final UserAvatarRepository avatarRepository;
     private final FinanceSpaceRepository spaceRepository;
     private final SpaceMemberRepository memberRepository;
     private final AccountRepository accountRepository;
@@ -71,6 +74,7 @@ public class AdminService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Пользователь не найден"));
         user.setStatus(locked ? UserStatus.LOCKED : UserStatus.ACTIVE);
+        if (locked) user.setTokenVersion(user.getTokenVersion() + 1);
         userRepository.save(user);
         auditService.record(actor, null, locked ? "USER_LOCKED" : "USER_UNLOCKED", user.getEmail());
         return view(user);
@@ -92,11 +96,15 @@ public class AdminService {
 
         user.setDisplayName(request.displayName().trim());
         user.setEmail(normalizedEmail);
-        Role adminRole = roleRepository.findByCode("ROLE_ADMIN").orElseThrow();
+        Role adminRole = roleRepository.findByCode("ROLE_ADMIN")
+                .orElseThrow(() -> new ApiException(HttpStatus.INTERNAL_SERVER_ERROR,
+                        "Не настроена роль администратора"));
         if (request.administrator()) user.getRoles().add(adminRole);
         else user.getRoles().removeIf(role -> "ROLE_ADMIN".equals(role.getCode()));
         if (request.newPassword() != null && !request.newPassword().isBlank()) {
             user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+            user.setTokenVersion(user.getTokenVersion() + 1);
+            log.info("Password reset and existing tokens revoked for user {} by administrator {}", user.getId(), actor.getId());
         }
         userRepository.save(user);
         auditService.record(actor, null, "USER_UPDATED",
@@ -106,7 +114,8 @@ public class AdminService {
     }
 
     private UserView view(User user) {
-        return new UserView(user.getId(), user.getEmail(), user.getDisplayName(), user.getAvatarData(), user.getStatus(),
+        String avatar = avatarRepository.findById(user.getId()).map(com.finwise.api.domain.UserAvatar::getAvatarData).orElse(null);
+        return new UserView(user.getId(), user.getEmail(), user.getDisplayName(), avatar, user.getStatus(),
                 user.getRoles().stream().map(Role::getCode).collect(Collectors.toSet()), user.getCreatedAt());
     }
 }

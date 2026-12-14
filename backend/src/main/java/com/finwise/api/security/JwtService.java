@@ -29,6 +29,7 @@ public class JwtService {
         return Jwts.builder()
                 .subject(user.getEmail())
                 .claim("uid", user.getId().toString())
+                .claim("tokenVersion", user.getTokenVersion())
                 .claim("roles", user.getRoles().stream().map(r -> r.getCode()).sorted().toList())
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plus(expiration)))
@@ -38,6 +39,14 @@ public class JwtService {
 
     public String subject(String token) {
         return claims(token).getSubject();
+    }
+
+    public boolean matchesUser(String token, User user) {
+        Claims claims = claims(token);
+        Number version = claims.get("tokenVersion", Number.class);
+        return user.getEmail().equalsIgnoreCase(claims.getSubject())
+                && user.getId().toString().equals(claims.get("uid", String.class))
+                && version != null && version.longValue() == user.getTokenVersion();
     }
 
     private Claims claims(String token) {

@@ -29,9 +29,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String header = request.getHeader("Authorization");
         if (header != null && header.startsWith("Bearer ") && SecurityContextHolder.getContext().getAuthentication() == null) {
             try {
-                String email = jwtService.subject(header.substring(7));
+                String token = header.substring(7);
+                String email = jwtService.subject(token);
                 userRepository.findByEmailIgnoreCase(email)
                         .filter(user -> user.getStatus() == UserStatus.ACTIVE)
+                        .filter(user -> jwtService.matchesUser(token, user))
                         .ifPresent(user -> {
                             var authorities = user.getRoles().stream()
                                     .map(role -> new SimpleGrantedAuthority(role.getCode()))
